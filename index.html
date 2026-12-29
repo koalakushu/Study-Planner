@@ -71,16 +71,14 @@ nav{display:flex;gap:6px;flex-wrap:wrap}nav button[aria-selected=true]{backgroun
 <section id="tab-uploads" class="stack" hidden>
   <div class="card stack">
     <h2>School holidays</h2>
-    <div class="sub">Enter your school and city, or add its calendar as a PDF or picture. Applying a new calendar replaces the school holidays you added this way before.</div>
-    <label for="school">School name and city</label><input id="school" placeholder="e.g. Lincoln High School, Stockton CA" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px">
-    <div class="row"><button type="button" class="pri" id="findCal">Find holidays by school</button></div>
-    <label for="calFile">Or upload the school calendar</label><input type="file" id="calFile" accept=".pdf,.docx,.txt,image/png,image/jpeg,image/webp">
+    <div class="sub">Upload your school calendar as a PDF, Word or text file.</div>
+    <label for="calFile">Upload the school calendar</label><input type="file" id="calFile" accept=".pdf,.docx,.txt">
     <div id="calStatus" role="status" class="sub"></div>
     <div id="calResult"></div>
   </div>
   <div class="card stack">
     <h2>Upload your schedule or assignment sheet</h2>
-    <div class="drop" id="drop"><p>Drop a PDF, Word file, photo or text file here</p><input type="file" id="file" accept=".pdf,.docx,.txt,.md,.csv,image/png,image/jpeg,image/webp"></div>
+    <div class="drop" id="drop"><p>Drop a PDF, Word or text file here</p><input type="file" id="file" accept=".pdf,.docx,.txt,.md,.csv"></div>
     <label for="paste">Or paste the text</label><textarea id="paste" rows="4" style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea>
     <div class="row"><button id="readPaste">Read pasted text</button></div>
     <div id="upStatus" role="status" class="sub"></div>
@@ -115,13 +113,6 @@ nav{display:flex;gap:6px;flex-wrap:wrap}nav button[aria-selected=true]{backgroun
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}label{display:block;font-weight:600;font-size:14px}.form input,.form select,dialog input,dialog select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-weight:400}
 </style>
 <section id="tab-settings" class="card stack" hidden>
-  <div class="stack">
-    <h2>AI key (Google Gemini, 18 and older)</h2>
-    <div class="sub">Your key is saved only in this browser. When you use AI, your planner details and any document you read are sent to Google. On the free tier Google may use them to improve its products, so leave out sensitive information.</div>
-    <label class="chk" style="display:flex;gap:6px"><input type="checkbox" id="adult">I am 18 or older and accept Google's Gemini API terms</label>
-    <input type="password" id="key" autocomplete="off" placeholder="Paste your API key here" aria-label="Gemini API key" style="max-width:420px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px">
-    <div class="row"><button type="button" class="pri" id="saveKey">Save key</button><button type="button" id="dropKey">Remove key</button><span id="keyNote" role="status"></span></div>
-  </div>
   <h2>Your limits</h2><div class="sub">The planner never schedules study outside these.</div>
   <form id="prefs" class="form">
     <label>Earliest study time<input type="time" id="p_start" required></label>
@@ -143,10 +134,11 @@ aside{position:sticky;top:12px}@media(max-width:940px){aside{position:static}}#c
 #ask{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
 </style>
 <aside class="card stack" aria-label="AI scheduler">
-  <div><h2>AI scheduler</h2><div class="sub">It suggests changes. Nothing is saved until you apply them.</div></div>
+  <div><h2>Quick add and AI</h2><div class="sub">Type one thing at a time. Nothing is saved until you apply it.</div></div>
+  <div><button type="button" id="aiOn">Turn on AI (about 500 MB download)</button><div class="sub" id="aiState">Optional. Use Wi-Fi. Quick add works without it.</div></div>
   <div id="chat"></div>
-  <div class="row" id="quick"><button data-q="Look at my next 7 days. Is it realistic? Fix anything overloaded.">Is my week doable?</button><button data-q="What should I work on today, and in what order?">Plan today</button><button data-q="Lighten my schedule during holidays but keep me on track for deadlines.">Holiday mode</button></div>
-  <form id="askForm" class="stack"><textarea id="ask" rows="3" placeholder="e.g. I have soccer Tuesdays 4–6, move my study around it" aria-label="Message the AI scheduler"></textarea><div class="row"><button class="pri" id="send">Send</button><button type="button" id="stop" hidden>Stop</button></div></form>
+  <div class="row" id="quick"><button data-q="Is my week doable?">Is my week doable?</button><button data-q="What should I work on today?">Plan today</button></div>
+  <form id="askForm" class="stack"><textarea id="ask" rows="3" placeholder="e.g. Soccer practice Tuesdays 4 to 6pm" aria-label="Add something to your planner"></textarea><div class="row"><button class="pri" id="send">Send</button><button type="button" id="stop" hidden>Stop</button></div></form>
 </aside>
 </div>
 </div>
@@ -338,7 +330,7 @@ Make schedules realistic: no overlaps, breaks of at least ${prefs.gap} minutes, 
 Reply with ONLY JSON: {"reply":"short plain-text answer","changes":[{"op":"add|update|delete","kind":"class|event|block|task|holiday","id":"existing id for update/delete","data":{}}]}
 Data fields. class: title, where ("school" or "outside" for lessons, clubs, sports or work not run on the school calendar), days (array 0=Sunday..6), start, end, location, from, to. event: title, date, start, end. block (study session): title, taskId, date, start, end. task: title, course, due, mins (estimated minutes), priority (1 high,2,3), done. holiday: name, start, end, noClass, noStudy. Dates YYYY-MM-DD, times 24h HH:MM. For update send only changed fields. Never invent classes, deadlines or times; ask about anything missing in reply. Do not add items that already exist.`;
 const context=()=>JSON.stringify([...items.values()].filter(x=>!['doc','program','profile'].includes(x.kind)&&!(x.kind==='block'&&x.date<addDays(today(),-7))));
-const aiErr=e=>e?.code==='timeout'?'No answer after 90 seconds. Try a shorter question, or try again later.':e?.code==='network'?'Could not reach Google. Check your internet connection and any school network blocks.':e?.code==='no_key'?'Add your Gemini key in Settings first.':e?.code==='bad_key'?'Google rejected the request. Check your key in Settings.':e?.code==='bad_model'?'The AI model name is out of date. Update MODEL in index.html.':e?.code==='not_granted'?'AI access was not allowed, so the scheduler is off. The rest of the planner still works.':e?.code==='rate_limited'?'Too many requests or your usage limit was reached. Try again later.':e?.code==='cancelled'?'Stopped.':e?.code==='invalid_json'?'The answer came back garbled. Try asking for a smaller change.':'The AI could not answer just now. Try again.';
+const aiErr=e=>e?.code==='not_granted'?'AI access was not allowed, so the scheduler is off. The rest of the planner still works.':e?.code==='rate_limited'?'Too many requests or your usage limit was reached. Try again later.':e?.code==='cancelled'?'Stopped.':e?.code==='invalid_json'?'The answer came back garbled. Try asking for a smaller change.':'The AI could not answer just now. Try again.';
 function proposal(changes,box){
   const good=(Array.isArray(changes)?changes:[]).map(c=>{
     const old=c.id&&items.get(c.id);
@@ -499,15 +491,6 @@ async function loadCalendar(makeRequest){
   }catch(e){st.textContent=e.code?aiErr(e):(e.message||'Could not read that calendar.')}
   calBusy=false;$('findCal').disabled=false;$('calFile').value='';
 }
-$('findCal').onclick=()=>{
-  const name=$('school').value.trim();
-  if(!name){$('calStatus').textContent='Type your school name and city first.';return}
-  loadCalendar(async()=>{
-    const caps=await sample.limits().catch(()=>null);
-    if(!caps?.webSearch)throw new Error('Web search is not available here. Upload the school calendar instead.');
-    return sample.json('Search the web for the official school calendar of: '+name+'. Use the school or district website. If more than one school matches, return no holidays and say so in note.\n'+ASK_CAL,{webSearch:true,cache:false});
-  });
-};
 $('calFile').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   loadCalendar(async()=>{
@@ -517,30 +500,164 @@ $('calFile').onchange=e=>{
   });
 };
 
-/* ---- Gemini ---- */
-const MODEL='gemini-4-hydrogen';
-const getKey=()=>{try{return localStorage.getItem('gemini_key')||''}catch(e){return''}};
-$('saveKey').onclick=()=>{const k=$('key').value.trim();if(!$('adult').checked){$('keyNote').textContent='Confirm your age first. The AI is for adults only.';return}if(!k){$('keyNote').textContent='Paste a key first.';return}try{localStorage.setItem('gemini_key',k);$('key').value='';$('keyNote').textContent='Saved. Try the AI scheduler.'}catch(e){$('keyNote').textContent='This browser blocked saving the key.'}};
-$('dropKey').onclick=()=>{try{localStorage.removeItem('gemini_key')}catch(e){}$('keyNote').textContent='Key removed.'};
-const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
-const gemini={
-  limits:async()=>({images:{maxCount:4},webSearch:true}),
-  json:async(input,opts={})=>{
-    if(!getKey())throw{code:'no_key'};
-    const turns=typeof input==='string'?[{role:'user',content:input}]:input;
-    const contents=turns.map(t=>({role:t.role==='assistant'?'model':'user',parts:[{text:t.content}]}));
-    for(const img of[].concat(opts.images||[]))contents[contents.length-1].parts.push({inline_data:{mime_type:img.type||'image/jpeg',data:await b64(img)}});
-    let res,d;
-    const timer=new AbortController(),stopIt=()=>timer.abort(),clock=setTimeout(stopIt,90000);opts.signal?.addEventListener('abort',stopIt);
-    try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',signal:timer.signal,headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},body:JSON.stringify({contents,...(opts.webSearch?{tools:[{google_search:{}}]}:{}),generationConfig:{...(opts.webSearch?{}:{responseMimeType:'application/json'}),thinkingConfig:{thinkingLevel:'low'}}})});if(res.ok)d=await res.json()}
-    catch(e){throw{code:opts.signal?.aborted?'cancelled':timer.signal.aborted?'timeout':'network'}}
-    finally{clearTimeout(clock)}
-    if(!res.ok)throw{code:res.status===429?'rate_limited':[400,401,403].includes(res.status)?'bad_key':res.status===404?'bad_model':'upstream_error'};
-    const text=(d.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
-    try{return JSON.parse(text.slice(text.indexOf('{'),text.lastIndexOf('}')+1))}catch(e){}
-    try{return JSON.parse(text.replace(/^\s*```(json)?|```\s*$/g,''))}catch(e){throw{code:'invalid_json'}}
+/* ---- on-device AI (Qwen3 0.6B through WebLLM). Code reads dates and times; the model only names and sorts. ---- */
+const MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const MRE='(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+const WD='(?:sun|mon|tue(?:s)?|wed(?:nes)?|thu(?:rs?)?|fri|satur|sat)(?:day)?s?';
+const wdIndex=w=>['su','mo','tu','we','th','fr','sa'].indexOf(w.slice(0,2).toLowerCase());
+function makeDate(m,d,y,now){
+  let year=y?(+y<100?2000+ +y:+y):parse(now).getFullYear();
+  let x=new Date(year,m,d);if(x.getMonth()!==m||x.getDate()!==d)return'';
+  if(!y&&ymd(x)<addDays(now,-60))x=new Date(year+1,m,d);
+  return ymd(x);
+}
+function findDates(text,now){
+  let rest=text.replace(new RegExp('\\b('+MRE+')\\s+'+WD+'\\b,?\\s+(\\d{1,2})','gi'),'$1 $2');
+  const dates=[];
+  const take=(re,fn)=>{rest=rest.replace(re,(...a)=>{const got=fn(a).filter(Boolean);if(!got.length)return a[0];dates.push(...got);return' '})};
+  take(new RegExp('\\b('+MRE+')\\s*(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s*(20\\d\\d))?(?:\\s*(?:-|–|to|through)\\s*(?:('+MRE+')\\s*)?(\\d{1,2})(?!\\d|:|\\s*[ap]\\.?m)(?:st|nd|rd|th)?(?:,?\\s*(20\\d\\d))?)?(?![\\d:])','gi'),a=>{
+    const m=MON.indexOf(a[1].slice(0,3).toLowerCase()),first=makeDate(m,+a[2],a[3]||a[6],now);
+    if(!a[5])return[first];
+    const m2=a[4]?MON.indexOf(a[4].slice(0,3).toLowerCase()):m;
+    let last=makeDate(m2,+a[5],a[6]||a[3],now);
+    if(first&&last&&last<first)last=makeDate(m2,+a[5],parse(first).getFullYear()+1,now);
+    return[first,last];
+  });
+  take(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|20\d\d))?\b/g,a=>[makeDate(+a[1]-1,+a[2],a[3],now)]);
+  take(/\b(today|tonight|tomorrow)\b/gi,a=>[addDays(now,/tomorrow/i.test(a[1])?1:0)]);
+  return{dates,rest};
+}
+function findTimes(text){
+  const T='(\\d{1,2})(?::(\\d\\d))?\\s*([ap])?\\.?(?:m\\b\\.?)?';
+  const to24=(h,m,ap)=>{h=+h;m=+(m||0);if(h>23||m>59)return null;if(ap){h=h%12+(ap.toLowerCase()==='p'?12:0)}else if(h>=1&&h<=6)h+=12;return h*60+m};
+  let r=text.match(new RegExp('\\b'+T+'\\s*(?:-|–|to|until|till)\\s*'+T+'(?![\\d/])(?!\\s*(?:hours?|hrs?|min|pages?|questions?))','i'));
+  if(r){
+    let s=to24(r[1],r[2],r[3]||(r[6]&&+r[1]<=+r[4]&&+r[4]!==12?r[6]:'')),e=to24(r[4],r[5],r[6]);
+    if(s!==null&&e!==null){if(e<=s&&e+720<1440)e+=720;if(e>s)return{start:hm(s),end:hm(e),rest:text.replace(r[0],' ')}}
   }
+  r=text.match(/\b(?:at|@)\s*(\d{1,2})(?::(\d\d))?\s*([ap])?\.?(?:m\b\.?)?/i)||text.match(/\b(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\b\.?/i);
+  if(r){const s=to24(r[1],r[2],r[3]);if(s!==null)return{start:hm(s),end:hm(Math.min(s+60,1439)),rest:text.replace(r[0],' ')}}
+  return{start:'',end:'',rest:text};
+}
+function readSentence(text,now){
+  const d=findDates(text,now),t=findTimes(d.rest);let rest=t.rest;
+  let days=[],every=/\bevery\b|\bweekly\b/i.test(text);
+  if(/\b(every ?day|daily)\b/i.test(rest))days=[0,1,2,3,4,5,6];
+  if(/\bweekdays?\b/i.test(rest))days=[1,2,3,4,5];
+  if(/\bMWF\b/.test(rest))days=[1,3,5];
+  rest=rest.replace(/\b(every ?day|daily|weekdays?|MWF|weekly|every)\b/gi,' ');
+  let next=false;
+  rest=rest.replace(new RegExp('\\b(next\\s+)?('+WD+')\\b','gi'),(a,n,w)=>{if(/^(sat|sun|wed|mon)$/i.test(w)&&w===w.toLowerCase()&&w!=='mon'&&w!=='wed')return a;days.push(wdIndex(w));if(/days$|s$/i.test(w)&&!/^(tues|thurs)$/i.test(w))every=true;if(n)next=true;return' '});
+  days=[...new Set(days)].sort();
+  let mins_=0;rest=rest.replace(/\b(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?)\b/gi,(a,n,u)=>{mins_+=Math.round(u[0].toLowerCase()==='h'?n*60:+n);return' '});
+  const dates=d.dates;
+  if(!dates.length&&days.length===1&&!every){let x=(days[0]-parse(now).getDay()+7)%7;if(x===0&&next)x=7;dates.push(addDays(now,x))}
+  return{dates,days,every:every||days.length>1,start:t.start,end:t.end,mins:mins_,rest};
+}
+const tidy=s=>{const t=String(s).replace(/\b(i have|i've got|i got|add|please|put|schedule|there'?s|is due|due|on|at|from|by|a|an|the|my|for|next|this|and|to)\b/gi,' ').replace(/[,;:.!?()\-–]+/g,' ').replace(/\s+/g,' ').trim();return t?t[0].toUpperCase()+t.slice(1):''};
+const OFF=/no school|holiday|break\b|recess|vacation|day off/i;
+function guessType(text,p){
+  if(OFF.test(text))return'holiday';
+  if(/\b(due|homework|essay|assignment|test|exam|quiz|project|worksheet|report|study for|finish|turn in)\b/i.test(text))return'task';
+  if(p.every||/\b(class|period)\b/i.test(text))return'class';
+  return'event';
+}
+function buildItem(text,type,name,now){
+  const p=readSentence(text,now),title=tidy(name)||tidy(p.rest)||'Untitled';
+  const where=/\b(practice|club|work|job|shift|lesson|soccer|football|basketball|band|dance|gym|volunteer|outside)\b/i.test(text)?'outside':'school';
+  if(type==='event'&&p.every)type='class';
+  if(type==='task'){const due=p.dates[0];return due?{obj:{kind:'task',title,due,mins:p.mins||60,priority:2,done:false}}:{ask:'When is it due? Include a day or date, like "Friday" or "Jan 15".'}}
+  if(type==='holiday'){return p.dates.length?{obj:{kind:'holiday',name:title,start:p.dates[0],end:p.dates[1]||p.dates[0],noClass:true,noStudy:false}}:{ask:'Which date or dates is the holiday?'}}
+  if(!p.start)return{ask:'What time is it? For example, "4 to 6pm".'};
+  if(type==='class'){const days=p.days.length?p.days:p.dates.length?[parse(p.dates[0]).getDay()]:[];return days.length?{obj:{kind:'class',title,where:p.every?where:'school',days,start:p.start,end:p.end}}:{ask:'Which days of the week is it on?'}}
+  return p.dates.length?{obj:{kind:'event',title,date:p.dates[0],start:p.start,end:p.end}}:{ask:'What day or date is it?'};
+}
+
+/* model */
+const WEBLLM='https://esm.run/@mlc-ai/web-llm@0.2.83';
+let engine=null,loading=false;
+$('aiOn').onclick=async()=>{
+  if(engine||loading)return;const st=$('aiState');
+  const gpu=navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null);
+  if(!gpu){st.textContent='This device or browser cannot run the AI. The planner and quick add still work.';return}
+  loading=true;$('aiOn').disabled=true;st.textContent='Starting the download…';
+  try{
+    const lib=await import(WEBLLM);
+    const id='Qwen3-0.6B-'+(gpu.features.has('shader-f16')?'q4f16_1':'q4f32_1')+'-MLC';
+    engine=await lib.CreateMLCEngine(id,{initProgressCallback:r=>st.textContent=r.text});
+    st.textContent='AI is on. It runs on this device.';$('aiOn').hidden=true;
+  }catch(e){st.textContent='The AI could not load: '+(e.message||e)+'. Quick add still works.';$('aiOn').disabled=false}
+  loading=false;
 };
+async function classify(text){
+  const schema={type:'object',properties:{type:{type:'string',enum:['class','task','event','holiday']},title:{type:'string',maxLength:50}},required:['type','title']};
+  const r=await engine.chat.completions.create({temperature:0,max_tokens:80,extra_body:{enable_thinking:false},response_format:{type:'json_object',schema:JSON.stringify(schema)},messages:[
+    {role:'system',content:'Label a student planner entry. type: class = repeats weekly (lessons, practice, job). task = work with a due date (homework, test, essay). event = happens once. holiday = no school. title = short name without dates or times. Reply in JSON.'},
+    {role:'user',content:text}]});
+  return JSON.parse(r.choices[0].message.content.replace(/<think>[\s\S]*?<\/think>/g,''));
+}
+function answer(q){
+  if(!/\?\s*$|^\s*(is|what|can|will|plan|how)\b/i.test(q))return'';
+  const t=today();
+  if(/doable|week|realistic/i.test(q)){const{short}=makePlan();return short.length?'Not everything fits yet: '+short.map(x=>`${x.t.title} (${(x.left/60).toFixed(1)} h short)`).join(', ')+'. Raise your limits in Settings or shorten an estimate.':'Based on your tasks and limits, the work fits. Press Build my study plan to place it.'}
+  if(/today|first/i.test(q)){
+    const list=dayItems(t).map(x=>`${nice(x.start)} ${x.title}`),tasks=all('task').filter(x=>!x.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.priority-b.priority).slice(0,3);
+    return (list.length?'Today:\n'+list.join('\n'):'Nothing scheduled today.')+(tasks.length?'\n\nWork on these first:\n'+tasks.map((x,i)=>`${i+1}. ${x.title}${x.due?' (due '+niceDate(x.due)+')':''}`).join('\n'):'');
+  }
+  return'';
+}
+askAI=async function(q){
+  if(!ready||ctl)return;q=q.trim();if(!q)return;
+  bubble(q,true);$('ask').value='';
+  const a=answer(q);if(a){bubble(a);return}
+  if(/^\s*(delete|remove|cancel)\b/i.test(q)){
+    const word=q.replace(/^\s*(delete|remove|cancel)\s+(my\s+|the\s+)?/i,'').trim().toLowerCase();
+    const hits=word?[...items.values()].filter(x=>FIELDS[x.kind]&&x.kind!=='block'&&String(x.title||x.name).toLowerCase().includes(word)):[];
+    bubble(hits.length?'Check what you want to delete:':'I found nothing with that name.');proposal(hits.map(x=>({op:'delete',id:x.id})),$('chat'));return;
+  }
+  ctl=true;$('send').disabled=true;const out=bubble('Thinking…');
+  try{
+    const now=today();let type=guessType(q,readSentence(q,now)),name='';
+    if(engine){try{const r=await classify(q);if(type==='event'&&r.type!=='holiday')type=r.type;name=r.title;
+      /* keep only titles made of words the person typed */
+      if(!String(name).toLowerCase().split(/\s+/).every(w=>q.toLowerCase().includes(w)))name=''}catch(e){}}
+    const b=buildItem(q,type,name,now);
+    if(b.ask){out.textContent=b.ask+' Then send the whole sentence again.';$('ask').value=q}
+    else{out.textContent='Check this, then apply it:';proposal([{op:'add',kind:b.obj.kind,data:b.obj}],$('chat'))}
+  }catch(e){out.textContent='I could not read that. Try: "Math homework due Friday".'}
+  ctl=null;$('send').disabled=false;
+};
+
+/* documents and calendars: read by code, so nothing is invented */
+async function textOf(file){
+  if(file&&file.type.startsWith('image/'))throw new Error('Pictures cannot be read here. Use a PDF with selectable text, or paste the text.');
+  const text=file?(await readFile(file)).text:$('paste').value;
+  if(!text?.trim())throw new Error('No readable text found. A scanned PDF will not work; paste the text instead.');
+  return text;
+}
+function scan(text,onlyHolidays){
+  const now=today(),out=[];
+  for(const line of text.split(/\n+/)){
+    const d=findDates(line,now);if(!d.dates.length)continue;
+    const off=OFF.test(line);if(onlyHolidays&&(!off||/early release|minimum day/i.test(line)))continue;
+    const name=tidy(d.rest.replace(new RegExp('\\b'+WD+'\\b','gi'),' ').replace(/\ball day\b/i,' ')).slice(0,60);if(!name)continue;
+    if(off){const last=out[out.length-1],start=d.dates[0],end=d.dates[1]||start;
+      if(last&&last.kind==='holiday'&&last.name===name&&start<=addDays(last.end,3)&&start>=last.start){last.end=end>last.end?end:last.end;continue}
+      out.push({kind:'holiday',name,start,end,noClass:true,noStudy:false})}
+    else out.push({kind:'task',title:name,due:d.dates[0],mins:60,priority:2,done:false});
+  }
+  return out.filter(x=>(x.due||x.end)>=now).slice(0,60);
+}
+async function readDoc(file,onlyHolidays,status,box){
+  if(!ready)return;box.innerHTML='';status.textContent='Reading…';
+  try{
+    const found=scan(await textOf(file),onlyHolidays);
+    status.textContent=found.length?'Check every line against your document, then apply.':'No dated lines found. Calendars laid out as grids often cannot be read; add these by hand.';
+    proposal(found.map(o=>({op:'add',kind:o.kind,data:o})),box);
+  }catch(e){status.textContent=e.message||'Could not read that file.'}
+}
+importDoc=async function(name,file){await readDoc(file,false,$('upStatus'),$('upProposal'));$('file').value=''};
+$('calFile').onchange=async e=>{const f=e.target.files[0];if(f){await readDoc(f,true,$('calStatus'),$('calResult'));$('calFile').value=''}};
 
 /* ---- boot ---- */
 function loadLocal(){try{const s=JSON.parse(localStorage.getItem('planner'));if(s){s.items.forEach(i=>items.set(i.id,i));prefs={...DEF,...s.prefs}}}catch(e){}}
@@ -551,7 +668,7 @@ const restore=d=>{if(d?.ask)$('ask').value=d.ask;if(d?.paste)$('paste').value=d.
 window.claude?.hot?.ready?window.claude.hot.ready(restore):restore(window.claude?.hot?.data);
 (async()=>{
   const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
-  sample=gemini;use('assets').then(x=>assets=x);
+  use('sample').then(x=>sample=x);use('assets').then(x=>assets=x);
   banner('Loading your saved planner…');
   const[d,user]=await Promise.all([use('db'),use('user')]);
   const id=user?await user.id().catch(()=>null):null;
