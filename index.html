@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Study week planner</title>
-<meta name="claude:search" content="A school and holiday planner with a weekly timetable, task list and document upload. You add classes, homework and breaks, then build study sessions automatically or ask an AI scheduler for changes. A careers tab searches for healthcare and medical programs. Works as a homework planner and study timetable.">
+<meta name="claude:search" content="A school and holiday planner with a weekly timetable, task list and document upload. You add classes, homework and breaks, then build study sessions automatically or use a simple built-in chatbot for plans and ideas. Works as a homework planner and study timetable.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Source+Sans+3:wght@400;600;700&display=swap">
 <style>
@@ -133,12 +133,10 @@ aside{position:sticky;top:12px}@media(max-width:940px){aside{position:static}}#c
 .prop{border:1px solid var(--line);border-radius:10px;padding:8px}.prop label{font-weight:400;display:flex;gap:8px;padding:3px 0}
 #ask{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
 </style>
-<aside class="card stack" aria-label="AI scheduler">
-  <div><h2>Quick add and AI</h2><div class="sub">Type one thing at a time. Nothing is saved until you apply it.</div></div>
-  <div><button type="button" id="aiOn">Turn on AI (about 500 MB download)</button><div class="sub" id="aiState">Optional. Use Wi-Fi. Quick add works without it.</div></div>
+<aside class="card stack" aria-label="Study buddy chatbot">
+  <div><h2>Study buddy</h2><div class="sub">A simple chatbot. Nothing is added until you approve it.</div></div>
   <div id="chat"></div>
-  <div class="row" id="quick"><button data-q="Is my week doable?">Is my week doable?</button><button data-q="What should I work on today?">Plan today</button></div>
-  <form id="askForm" class="stack"><textarea id="ask" rows="3" placeholder="e.g. Soccer practice Tuesdays 4 to 6pm" aria-label="Add something to your planner"></textarea><div class="row"><button class="pri" id="send">Send</button><button type="button" id="stop" hidden>Stop</button></div></form>
+  <form id="askForm" class="stack"><textarea id="ask" rows="3" placeholder="e.g. Soccer practice Tuesdays 4 to 6pm" aria-label="Message the study buddy"></textarea><div class="row"><button class="pri" id="send">Send</button><button type="button" id="stop" hidden>Stop</button></div></form>
 </aside>
 </div>
 </div>
@@ -500,7 +498,7 @@ $('calFile').onchange=e=>{
   });
 };
 
-/* ---- on-device AI (Qwen3 0.6B through WebLLM). Code reads dates and times; the model only names and sorts. ---- */
+/* ---- reads dates and times from a sentence ---- */
 const MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MRE='(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
 const WD='(?:sun|mon|tue(?:s)?|wed(?:nes)?|thu(?:rs?)?|fri|satur|sat)(?:day)?s?';
@@ -573,29 +571,6 @@ function buildItem(text,type,name,now){
   return p.dates.length?{obj:{kind:'event',title,date:p.dates[0],start:p.start,end:p.end}}:{ask:'What day or date is it?'};
 }
 
-/* model */
-const WEBLLM='https://esm.run/@mlc-ai/web-llm@0.2.83';
-let engine=null,loading=false;
-$('aiOn').onclick=async()=>{
-  if(engine||loading)return;const st=$('aiState');
-  const gpu=navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null);
-  if(!gpu){st.textContent='This device or browser cannot run the AI. The planner and quick add still work.';return}
-  loading=true;$('aiOn').disabled=true;st.textContent='Starting the download…';
-  try{
-    const lib=await import(WEBLLM);
-    const id='Qwen3-0.6B-'+(gpu.features.has('shader-f16')?'q4f16_1':'q4f32_1')+'-MLC';
-    engine=await lib.CreateMLCEngine(id,{initProgressCallback:r=>st.textContent=r.text});
-    st.textContent='AI is on. It runs on this device.';$('aiOn').hidden=true;
-  }catch(e){st.textContent='The AI could not load: '+(e.message||e)+'. Quick add still works.';$('aiOn').disabled=false}
-  loading=false;
-};
-async function classify(text){
-  const schema={type:'object',properties:{type:{type:'string',enum:['class','task','event','holiday']},title:{type:'string',maxLength:50}},required:['type','title']};
-  const r=await engine.chat.completions.create({temperature:0,max_tokens:80,extra_body:{enable_thinking:false},response_format:{type:'json_object',schema:JSON.stringify(schema)},messages:[
-    {role:'system',content:'Label a student planner entry. type: class = repeats weekly (lessons, practice, job). task = work with a due date (homework, test, essay). event = happens once. holiday = no school. title = short name without dates or times. Reply in JSON.'},
-    {role:'user',content:text}]});
-  return JSON.parse(r.choices[0].message.content.replace(/<think>[\s\S]*?<\/think>/g,''));
-}
 function answer(q){
   if(!/\?\s*$|^\s*(is|what|can|will|plan|how)\b/i.test(q))return'';
   const t=today();
@@ -606,27 +581,65 @@ function answer(q){
   }
   return'';
 }
-askAI=async function(q){
-  if(!ready||ctl)return;q=q.trim();if(!q)return;
-  bubble(q,true);$('ask').value='';
-  const a=answer(q);if(a){bubble(a);return}
-  if(/^\s*(delete|remove|cancel)\b/i.test(q)){
-    const word=q.replace(/^\s*(delete|remove|cancel)\s+(my\s+|the\s+)?/i,'').trim().toLowerCase();
-    const hits=word?[...items.values()].filter(x=>FIELDS[x.kind]&&x.kind!=='block'&&String(x.title||x.name).toLowerCase().includes(word)):[];
-    bubble(hits.length?'Check what you want to delete:':'I found nothing with that name.');proposal(hits.map(x=>({op:'delete',id:x.id})),$('chat'));return;
-  }
-  ctl=true;$('send').disabled=true;const out=bubble('Thinking…');
-  try{
-    const now=today();let type=guessType(q,readSentence(q,now)),name='';
-    if(engine){try{const r=await classify(q);if(type==='event'&&r.type!=='holiday')type=r.type;name=r.title;
-      /* keep only titles made of words the person typed */
-      if(!String(name).toLowerCase().split(/\s+/).every(w=>q.toLowerCase().includes(w)))name=''}catch(e){}}
-    const b=buildItem(q,type,name,now);
-    if(b.ask){out.textContent=b.ask+' Then send the whole sentence again.';$('ask').value=q}
-    else{out.textContent='Check this, then apply it:';proposal([{op:'add',kind:b.obj.kind,data:b.obj}],$('chat'))}
-  }catch(e){out.textContent='I could not read that. Try: "Math homework due Friday".'}
-  ctl=null;$('send').disabled=false;
+/* ---- Study buddy: a scripted chatbot. No AI model, no key, no download. ---- */
+const IDEAS={
+  study:['Active recall: close the book and write what you remember, then check.','Spaced review: revisit a topic after 1 day, 3 days and 1 week.','Pomodoro: 25 minutes of focus, then a 5 minute break.','Teach it: explain the idea aloud as if to a classmate.','Practice tests: answer questions under a time limit before the real exam.','Mix it up: alternate problem types instead of repeating one.'],
+  healthcare:['Look for a HOSA (health careers) club, or ask a counselor about starting one.','Ask local hospitals or clinics about teen volunteering and age limits.','Take a CPR and first aid course.','Ask your counselor about job shadowing and summer health programs.','Join a science club or science competition.'],
+  sports:['Try out for a school team.','Join an intramural or community league.','Volunteer to help coach younger players.'],
+  arts:['Join band, choir, theater or art club.','Start a small portfolio project.','Volunteer to design posters for school events.'],
+  tech:['Join a robotics or coding club.','Build a small website or app.','Offer tech help at a library or community center.'],
+  leadership:['Run for student council.','Join a community service club.','Organize a study group or a donation drive.']
 };
+const say=(text,choices=[])=>{
+  const d=bubble(text);
+  if(choices.length){const row=document.createElement('div');row.className='row';for(const c of choices){const b=document.createElement('button');b.type='button';b.textContent=c;b.onclick=()=>askAI(c);row.append(b)}$('chat').append(row);$('chat').scrollTop=1e9}
+  return d;
+};
+const MENU=['Plan my schedule','Study ideas','Activity ideas','Today'];
+let step='',draft={};
+function savePrefs(n){prefs={...prefs,...n};localSave();fillPrefs();render()}
+function askTasks(){step='tasks';const n=all('task').filter(t=>!t.done).length;say(`You have ${n} unfinished task${n===1?'':'s'}. Type each new one with its due date, like "Essay due Friday 3 hours". Press Done when finished.`,['Done'])}
+function preview(){
+  const{made,drop,short}=makePlan();draft={made,drop};
+  if(!made.length){step='';say(short.length?'There is no free time before the due dates. Raise your hours or check the due dates.':'Nothing new to schedule. Add a task with a due date first.',MENU);return}
+  const week=made.filter(b=>b.date<addDays(today(),7));
+  const lines=week.slice(0,20).map(b=>`${niceDate(b.date)} ${nice(b.start)}: ${b.title}`);
+  step='confirm';
+  say(`Here is your plan (${made.length} sessions):\n${lines.join('\n')||'Sessions start after this week.'}${made.length>lines.length?'\n…and more on the calendar.':''}${short.length?'\n\nNot enough time for: '+short.map(x=>x.t.title).join(', '):''}`,['Use this plan','Cancel']);
+}
+function addFrom(q){
+  const now=today(),type=guessType(q,readSentence(q,now)),b=buildItem(q,type,'',now);
+  if(b.ask){say(b.ask+' Send the whole sentence again.');$('ask').value=q;return}
+  say(step==='tasks'?'Check this and press "Apply checked changes". Then type another, or press Done.':'Check this, then apply it:',step==='tasks'?['Done']:[]);proposal([{op:'add',kind:b.obj.kind,data:b.obj}],$('chat'));
+}
+askAI=async function(q){
+  if(!ready)return;q=q.trim();if(!q)return;
+  bubble(q,true);$('ask').value='';
+  if(/^(cancel|stop|menu|start over)$/i.test(q)){step='';return say('Okay. What next?',MENU)}
+  if(/^plan( my)?( entire)?( schedule)?$|plan my (whole |entire )?(schedule|week)/i.test(q)){step='hours';return say('When can you study on a normal day? For example "4pm to 9pm".',['Keep my current times'])}
+  if(/study (idea|tip)|how (do|should) i study/i.test(q)){step='';return say(IDEAS.study.join('\n\n'),MENU)}
+  if(/activit|extracurricular|club/i.test(q)&&!/\d/.test(q)){step='interest';return say('What interests you?',['Healthcare','Sports','Arts','Tech','Leadership'])}
+  const interest=q.toLowerCase().match(/^(health|med|nurs|sport|art|tech|leader)/);
+  if(step==='interest'&&interest){const k={health:'healthcare',med:'healthcare',nurs:'healthcare',sport:'sports',art:'arts',tech:'tech',leader:'leadership'}[interest[1]];step='';return say(IDEAS[k].join('\n\n')+'\n\nTo make time for one, type it with a day and time, like "Volunteering Saturdays 10am to 12pm".',MENU)}
+  if(/^today$|what.*(today|first|next)/i.test(q)){step='';return say(answer('what today?'),MENU)}
+  if(step==='hours'){
+    if(!/^keep/i.test(q)){const t=findTimes(q);if(!t.start)return say('Please type a start and end time, like "4pm to 9pm".',['Keep my current times']);savePrefs({start:t.start,end:t.end})}
+    step='school';return say('How many hours can you study on a school day?',['1','2','3','4']);
+  }
+  if(step==='school'||step==='off'){
+    const n=parseFloat(q);if(!(n>=0&&n<=10))return say('Type a number of hours from 0 to 10.',['1','2','3','4']);
+    if(step==='school'){savePrefs({max:n});step='off';return say('And on a weekend or holiday?',['1','2','3','4'])}
+    savePrefs({off:n});return askTasks();
+  }
+  if(step==='tasks'){if(/^done$/i.test(q))return preview();return addFrom(q)}
+  if(step==='confirm'){
+    if(/^(use|yes|ok)/i.test(q)){step='';const{made,drop}=draft;for(const b of drop)await remove(b.id);for(const b of made)await put(b);return say('Your plan is on the calendar. Check that your classes and activities are there too.',MENU)}
+    return say('Press "Use this plan" or "Cancel".',['Use this plan','Cancel']);
+  }
+  if(/\d|today|tomorrow|day\b|days\b/i.test(q))return addFrom(q);
+  say('I can plan your schedule, share study or activity ideas, or add something like "Math test Friday".',MENU);
+};
+say('Hi! I am your study buddy. I follow set steps, so I cannot answer everything. What would you like?',MENU);
 
 /* documents and calendars: read by code, so nothing is invented */
 async function textOf(file){
