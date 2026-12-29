@@ -47,7 +47,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap}nav button[aria-selected=true]{backgroun
   <div class="row">
     <button id="prev" aria-label="Earlier">‹</button><button id="now">Today</button><button id="next" aria-label="Later">›</button>
     <button id="view">Day view</button><span class="sp"></span>
-    <button data-add="class">+ Class</button><button data-add="event">+ Event</button><button data-add="holiday">+ Holiday</button>
+    <button id="khs">Add school days off</button><button data-add="class">+ Class</button><button data-add="event">+ Event</button><button data-add="holiday">+ Holiday</button>
     <button class="pri" id="plan">Build my study plan</button>
   </div>
   <div id="planNote" class="sub" role="status"></div>
@@ -328,7 +328,7 @@ Make schedules realistic: no overlaps, breaks of at least ${prefs.gap} minutes, 
 Reply with ONLY JSON: {"reply":"short plain-text answer","changes":[{"op":"add|update|delete","kind":"class|event|block|task|holiday","id":"existing id for update/delete","data":{}}]}
 Data fields. class: title, days (array 0=Sunday..6), start, end, location, from, to. event: title, date, start, end. block (study session): title, taskId, date, start, end. task: title, course, due, mins (estimated minutes), priority (1 high,2,3), done. holiday: name, start, end, noClass, noStudy. Dates YYYY-MM-DD, times 24h HH:MM. For update send only changed fields. Never invent classes, deadlines or times; ask about anything missing in reply. Do not add items that already exist.`;
 const context=()=>JSON.stringify([...items.values()].filter(x=>!['doc','program','profile'].includes(x.kind)&&!(x.kind==='block'&&x.date<addDays(today(),-7))));
-const aiErr=e=>e?.code==='no_key'?'Add your Gemini key in Settings first.':e?.code==='bad_key'?'Google rejected the request. Check your key in Settings.':e?.code==='bad_model'?'The AI model name is out of date. Update MODEL in index.html.':e?.code==='not_granted'?'AI access was not allowed, so the scheduler is off. The rest of the planner still works.':e?.code==='rate_limited'?'Too many requests or your usage limit was reached. Try again later.':e?.code==='cancelled'?'Stopped.':e?.code==='invalid_json'?'The answer came back garbled. Try asking for a smaller change.':'The AI could not answer just now. Try again.';
+const aiErr=e=>e?.code==='timeout'?'No answer after 90 seconds. Try a shorter question, or try again later.':e?.code==='network'?'Could not reach Google. Check your internet connection and any school network blocks.':e?.code==='no_key'?'Add your Gemini key in Settings first.':e?.code==='bad_key'?'Google rejected the request. Check your key in Settings.':e?.code==='bad_model'?'The AI model name is out of date. Update MODEL in index.html.':e?.code==='not_granted'?'AI access was not allowed, so the scheduler is off. The rest of the planner still works.':e?.code==='rate_limited'?'Too many requests or your usage limit was reached. Try again later.':e?.code==='cancelled'?'Stopped.':e?.code==='invalid_json'?'The answer came back garbled. Try asking for a smaller change.':'The AI could not answer just now. Try again.';
 function proposal(changes,box){
   const good=(Array.isArray(changes)?changes:[]).map(c=>{
     const old=c.id&&items.get(c.id);
@@ -458,6 +458,14 @@ Reply with ONLY JSON: {"summary":"2 sentences on where to start","programs":[{"n
 };
 $('findStop').onclick=()=>finding?.abort();
 
+/* ---- School days off, from the school calendar (through March 2027) ---- */
+$('khs').onclick=async()=>{
+  if(!ready)return;
+  for(const[id,name,start,end]of[['khs1','Winter break','2026-12-28','2027-01-01'],['khs2','No school (board day)','2027-01-04','2027-01-04'],['khs3','MLK Day','2027-01-18','2027-01-18'],['khs4',"Lincoln's Birthday",'2027-02-08','2027-02-08'],['khs5',"Presidents' Day",'2027-02-15','2027-02-15'],['khs6','Spring break','2027-03-08','2027-03-12']])
+    await put({id,kind:'holiday',name,start,end,noClass:true,noStudy:false});
+  $('planNote').textContent='Added school days off through March 2027.';
+};
+
 /* ---- Gemini ---- */
 const MODEL='gemini-4-hydrogen';
 const getKey=()=>{try{return localStorage.getItem('gemini_key')||''}catch(e){return''}};
@@ -471,11 +479,12 @@ const gemini={
     const turns=typeof input==='string'?[{role:'user',content:input}]:input;
     const contents=turns.map(t=>({role:t.role==='assistant'?'model':'user',parts:[{text:t.content}]}));
     for(const img of[].concat(opts.images||[]))contents[contents.length-1].parts.push({inline_data:{mime_type:img.type||'image/jpeg',data:await b64(img)}});
-    let res;
-    try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},body:JSON.stringify({contents,generationConfig:{responseMimeType:'application/json'}})})}
-    catch(e){throw{code:e.name==='AbortError'?'cancelled':'network'}}
+    let res,d;
+    const timer=new AbortController(),stopIt=()=>timer.abort(),clock=setTimeout(stopIt,90000);opts.signal?.addEventListener('abort',stopIt);
+    try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',signal:timer.signal,headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},body:JSON.stringify({contents,generationConfig:{responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'low'}}})});if(res.ok)d=await res.json()}
+    catch(e){throw{code:opts.signal?.aborted?'cancelled':timer.signal.aborted?'timeout':'network'}}
+    finally{clearTimeout(clock)}
     if(!res.ok)throw{code:res.status===429?'rate_limited':[400,401,403].includes(res.status)?'bad_key':res.status===404?'bad_model':'upstream_error'};
-    const d=await res.json();
     const text=(d.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
     try{return JSON.parse(text.replace(/^\s*```(json)?|```\s*$/g,''))}catch(e){throw{code:'invalid_json'}}
   }
