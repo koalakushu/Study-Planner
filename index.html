@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Study week planner</title>
 <meta name="claude:search" content="A school and holiday planner with a weekly timetable, task list and document upload. You add classes, homework and breaks, then build study sessions automatically or use a simple built-in chatbot for plans and ideas. Works as a homework planner and study timetable.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Source+Sans+3:wght@400;600;700&display=swap">
 <style>
 /* layout: header + tabs, timetable on the left, AI scheduler docked right (stacks on phones) */
@@ -14,6 +14,24 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--body)}h1,h2,h3{font-family:var(--disp);margin:0;text-wrap:balance}h1{font-size:28px}h2{font-size:20px}h3{font-size:17px}
 button,input,select,textarea{font:inherit;color:inherit}button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600}button.pri{background:var(--accent);border-color:var(--accent);color:var(--onacc)}button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid var(--accent);outline-offset:1px}[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+.big{font:800 64px var(--disp);text-align:center;font-variant-numeric:tabular-nums}.center{justify-content:center}
+.streak{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.streak b{font:800 40px var(--disp)}
+.dots{display:flex;gap:6px}.dots span{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px}.dots span.on{background:var(--study);border-color:var(--ink)}
+video{width:100%;max-height:360px;background:#000;border-radius:10px}
+.vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.pick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;max-width:420px}.pick button{padding:0;min-height:40px}.pick button.on{background:var(--holiday);border:2px solid var(--good)}
+#calImg{max-width:100%;border:1px solid var(--line);border-radius:8px}
+.code{font:800 34px var(--disp);letter-spacing:4px;user-select:all}
+.field{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+@media (max-width:700px){
+ .wrap{padding:12px 12px calc(92px + env(safe-area-inset-bottom))}h1{font-size:23px}
+ nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));flex-wrap:nowrap;gap:2px}
+ nav button{flex:1;min-width:0;padding:6px 0;font-size:13px;min-height:48px;border:0}
+ button,input[type=file],select,.field{min-height:44px}input,select,textarea{font-size:16px!important}
+ .big{font-size:52px}
+}
 </style>
 </head>
 <body>
@@ -27,7 +45,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap}nav button[aria-selected=true]{backgroun
 <div class="wrap">
 <header>
   <div><h1>Study week planner</h1><div class="sub" id="todayLine">School, holidays and everything due</div></div>
-  <nav id="nav" role="tablist"><button data-tab="week">Schedule</button><button data-tab="tasks">Tasks</button><button data-tab="uploads">Upload</button><button data-tab="settings">Settings</button></nav>
+  <nav id="nav" role="tablist"><button data-tab="week">Schedule</button><button data-tab="tasks">Tasks</button><button data-tab="uploads">Upload</button><button data-tab="focus">Lock in</button><button data-tab="settings">Settings</button></nav>
 </header>
 <div id="banner" class="card" hidden></div>
 <div class="main">
@@ -71,10 +89,18 @@ nav{display:flex;gap:6px;flex-wrap:wrap}nav button[aria-selected=true]{backgroun
 <section id="tab-uploads" class="stack" hidden>
   <div class="card stack">
     <h2>School holidays</h2>
-    <div class="sub">Upload your school calendar as a PDF, Word or text file.</div>
-    <label for="calFile">Upload the school calendar</label><input type="file" id="calFile" accept=".pdf,.docx,.txt">
+    <div class="sub">Upload your school calendar as a picture, PDF, Word or text file.</div>
+    <label for="calFile">Upload the school calendar</label><input type="file" id="calFile" accept=".pdf,.docx,.txt,image/png,image/jpeg,image/webp">
     <div id="calStatus" role="status" class="sub"></div>
     <div id="calResult"></div>
+    <div id="calPick" hidden class="stack">
+      <img id="calImg" alt="Your calendar picture">
+      <div class="sub">Check the picture and tap any days off the reader missed, such as shaded boxes.</div>
+      <div class="row"><button type="button" id="mPrev" aria-label="Previous month">‹</button><b id="mName"></b><button type="button" id="mNext" aria-label="Next month">›</button></div>
+      <div class="pick" id="pick"></div>
+      <div class="row"><button type="button" class="pri" id="addPicked">Add tapped days as holidays</button></div>
+      <div id="pickNote" role="status"></div>
+    </div>
   </div>
   <div class="card stack">
     <h2>Upload your schedule or assignment sheet</h2>
@@ -112,7 +138,36 @@ nav{display:flex;gap:6px;flex-wrap:wrap}nav button[aria-selected=true]{backgroun
 <style>
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}label{display:block;font-weight:600;font-size:14px}.form input,.form select,dialog input,dialog select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-weight:400}
 </style>
+<section id="tab-focus" class="stack" hidden>
+  <div class="card stack">
+    <h2>Lock in</h2>
+    <div class="sub">First turn on Focus on your iPhone, or Focus mode on Android. The timer pauses if you leave this page or lock your phone.</div>
+    <div class="big" id="clock" role="timer">25:00</div>
+    <div class="sub" id="timerNote" role="status" style="text-align:center">Ready when you are.</div>
+    <div class="row center"><label>Focus minutes <input class="field" type="number" id="fMin" value="25" min="1" max="180" style="width:80px"></label><label>Break minutes <input class="field" type="number" id="bMin" value="5" min="1" max="60" style="width:80px"></label></div>
+    <div class="row center"><button type="button" class="pri" id="tStart">Start</button><button type="button" id="tReset">Reset</button></div>
+  </div>
+  <div class="card stack">
+    <div class="streak"><div><b id="streakNum">0</b> day streak</div><div class="dots" id="dots" aria-label="Last 7 days"></div></div>
+    <div class="sub" id="streakNote"></div>
+    <h2>Time-lapse</h2>
+    <div class="sub">Records one picture every 2 seconds while this page is open (up to 1 hour). Videos stay on this device and are never uploaded.</div>
+    <video id="live" autoplay muted playsinline hidden></video>
+    <div class="row"><button type="button" class="pri" id="recStart">Start time-lapse</button><button type="button" id="recFlip">Flip camera</button><button type="button" id="recStop" hidden>Finish and save</button></div>
+    <div id="recNote" role="status" class="sub"></div>
+    <label for="vidFile">Or add a video you already made</label><input type="file" id="vidFile" accept="video/*">
+    <div class="vids" id="vids"></div>
+  </div>
+</section>
 <section id="tab-settings" class="card stack" hidden>
+  <div class="stack">
+    <h2>Connect your phone and computer</h2>
+    <div class="sub">Open this site on both devices. Show a code on one and type it on the other. Schedules, tasks, holidays and streak days sync while both stay open. Videos do not sync. Only enter your own code.</div>
+    <div class="row"><button type="button" class="pri" id="showCode">Show my code</button></div>
+    <div class="code" id="myCode"></div>
+    <div class="row"><input class="field" id="theirCode" placeholder="Code from other device" autocapitalize="characters" autocomplete="off" aria-label="Code from other device"><button type="button" id="joinCode">Connect</button></div>
+    <div id="pairNote" role="status"></div><div class="row" id="pairAsk"></div>
+  </div>
   <h2>Your limits</h2><div class="sub">The planner never schedules study outside these.</div>
   <form id="prefs" class="form">
     <label>Earliest study time<input type="time" id="p_start" required></label>
@@ -308,7 +363,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('hol'))e.target.click()});
 document.addEventListener('change',e=>{const id=e.target.dataset.done;if(!id)return;const t=items.get(id);put({...t,done:e.target.checked});if(e.target.checked)all('block').filter(b=>b.taskId===id&&!b.done&&!isPast(b)).forEach(b=>remove(b.id))});
-function show(t){if(!['week','tasks','uploads','careers','settings'].includes(t))t='week';for(const s of['week','tasks','uploads','careers','settings'])$('tab-'+s).hidden=s!==t;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));history.replaceState(null,'','#'+t)}
+function show(t){if(!['week','tasks','uploads','focus','careers','settings'].includes(t))t='week';for(const s of['week','tasks','uploads','focus','careers','settings'])$('tab-'+s).hidden=s!==t;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));history.replaceState(null,'','#'+t)}
 $('prev').onclick=()=>{offset--;render()};$('next').onclick=()=>{offset++;render()};$('now').onclick=()=>{offset=0;render()};$('view').onclick=()=>{dayView=!dayView;offset=0;render()};
 
 /* ---- settings ---- */
@@ -671,6 +726,191 @@ async function readDoc(file,onlyHolidays,status,box){
 }
 importDoc=async function(name,file){await readDoc(file,false,$('upStatus'),$('upProposal'));$('file').value=''};
 $('calFile').onchange=async e=>{const f=e.target.files[0];if(f){await readDoc(f,true,$('calStatus'),$('calResult'));$('calFile').value=''}};
+
+/* ---- calendar pictures: read printed text with Tesseract (open source), then let the student tap missed days ---- */
+const loadScript=src=>script(src);
+function scanCalendar(text){
+  const now=today(),lines=[];let month=null,year='';
+  for(let line of text.split(/\n+/)){
+    const head=line.match(new RegExp('^\\W*('+MRE+')\\s*(20\\d\\d)?\\W*$','i'));
+    if(head){month=head[1];year=head[2]||'';continue}
+    const lead=line.match(/^\W*(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?\s*[:.\-–]?\s+([A-Za-z].*)$/);
+    if(month&&lead&&OFF.test(lead[3]))line=`${month} ${lead[1]}${lead[2]?'-'+lead[2]:''} ${year} ${lead[3]}`;
+    lines.push(line);
+  }
+  return scan(lines.join('\n'),true);
+}
+let pickMonth=today().slice(0,7),picked=new Set();
+function drawPick(){
+  const first=parse(pickMonth+'-01'),n=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+  $('mName').textContent=first.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  $('pick').innerHTML=DOW.map(d=>`<span class="sub">${d[0]}</span>`).join('')+'<span></span>'.repeat(first.getDay())+
+    Array.from({length:n},(_,i)=>{const d=pickMonth+'-'+String(i+1).padStart(2,'0');const on=picked.has(d);return `<button type="button" data-day="${d}" class="${on?'on':''}" aria-pressed="${on}">${i+1}</button>`}).join('');
+}
+$('pick').onclick=e=>{const d=e.target.dataset.day;if(!d)return;picked.has(d)?picked.delete(d):picked.add(d);drawPick()};
+const shiftMonth=n=>{const d=parse(pickMonth+'-01');d.setMonth(d.getMonth()+n);pickMonth=ymd(d).slice(0,7);drawPick()};
+$('mPrev').onclick=()=>shiftMonth(-1);$('mNext').onclick=()=>shiftMonth(1);
+$('addPicked').onclick=async()=>{
+  if(!ready)return;const days=[...picked].sort();if(!days.length){$('pickNote').textContent='Tap at least one day first.';return}
+  const runs=[];for(const d of days){const r=runs[runs.length-1];if(r&&addDays(r.end,1)===d)r.end=d;else runs.push({start:d,end:d})}
+  for(const r of runs)await put({kind:'holiday',name:'No school',...r,noClass:true,noStudy:false});
+  picked.clear();drawPick();$('pickNote').textContent='Added to your calendar.';
+};
+$('calFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f||!ready)return;
+  const st=$('calStatus'),box=$('calResult');box.innerHTML='';
+  if(!f.type.startsWith('image/')){$('calPick').hidden=true;await readDoc(f,true,st,box);e.target.value='';return}
+  $('calImg').src=URL.createObjectURL(f);$('calPick').hidden=false;drawPick();
+  try{
+    st.textContent='Reading the picture… the first time downloads the reader, so it can take a minute.';
+    if(!window.Tesseract)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+    const r=await Tesseract.recognize(f,'eng');
+    const found=scanCalendar(r.data.text);
+    st.textContent=found.length?'Check these against your picture, then apply.':'I could not find written holiday dates. Tap the days off in the month below.';
+    proposal(found.map(o=>({op:'add',kind:o.kind,data:o})),box);
+  }catch(x){st.textContent='The picture reader could not run. Tap the days off in the month below.'}
+  e.target.value='';
+};
+
+/* ---- lock-in timer ---- */
+let phase='focus',left=1500000,ends=0,tick=null,wake=null;
+const mm=ms=>{const s=Math.ceil(ms/1000);return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`};
+const length=()=>Math.max(1,+(phase==='focus'?$('fMin'):$('bMin')).value||1)*60000;
+function drawClock(){$('clock').textContent=mm(left);$('tStart').textContent=tick?'Pause':left<length()?'Resume':'Start'}
+function pause(note){if(!tick)return;clearInterval(tick);tick=null;left=Math.max(0,ends-Date.now());wake?.release().catch(()=>{});wake=null;$('timerNote').textContent=note||'Paused.';drawClock()}
+async function start(){
+  if(tick)return;ends=Date.now()+left;
+  tick=setInterval(()=>{left=Math.max(0,ends-Date.now());if(!left){clearInterval(tick);tick=null;const was=phase;phase=was==='focus'?'break':'focus';left=length();wake?.release().catch(()=>{});$('timerNote').textContent=was==='focus'?'Focus done. Take your break.':'Break over. Ready for another round?';navigator.vibrate?.(300)}drawClock()},250);
+  $('timerNote').textContent=phase==='focus'?'Locked in.':'On a break.';drawClock();
+  try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+}
+$('tStart').onclick=()=>tick?pause():start();
+$('tReset').onclick=()=>{pause();phase='focus';left=length();$('timerNote').textContent='Ready when you are.';drawClock()};
+$('fMin').onchange=$('bMin').onchange=()=>{if(!tick){left=length();drawClock()}};
+const leave=()=>pause('Paused because you left the page. Press Resume.');
+document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});
+addEventListener('pagehide',leave);
+
+/* ---- time-lapse videos and streak ---- */
+const vdb=()=>new Promise((ok,no)=>{const r=indexedDB.open('planner-videos',1);r.onupgradeneeded=()=>r.result.createObjectStore('v',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const vop=async(mode,fn)=>{const d=await vdb();return new Promise((ok,no)=>{const t=d.transaction('v',mode),q=fn(t.objectStore('v'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})};
+function streak(){
+  const has=d=>items.has('day-'+d),t=today();let d=has(t)?t:addDays(t,-1),n=0;while(has(d)){n++;d=addDays(d,-1)}
+  $('streakNum').textContent=n;
+  $('streakNote').textContent=has(t)?'Today counts. Come back tomorrow to keep it going.':n?'Add a video today to keep your streak.':'Add a video to start a streak.';
+  $('dots').innerHTML=Array.from({length:7},(_,i)=>{const x=addDays(t,i-6);return `<span class="${has(x)?'on':''}" title="${esc(niceDate(x))}">${DOW[parse(x).getDay()][0]}</span>`}).join('');
+}
+let urls=[];
+async function gallery(){
+  let list=[];try{list=await vop('readonly',s=>s.getAll())}catch(e){$('recNote').textContent='This browser cannot store videos. Private browsing blocks it.';return}
+  urls.forEach(URL.revokeObjectURL);urls=[];const box=$('vids');box.innerHTML='';
+  for(const v of list.sort((a,b)=>b.at-a.at)){
+    const u=URL.createObjectURL(v.blob);urls.push(u);const div=document.createElement('div');
+    div.innerHTML=`<video controls playsinline preload="metadata" src="${u}"></video><div class="row"><span>${esc(niceDate(v.date))}</span><a href="${u}" download="study-${esc(v.date)}.${v.blob.type.includes('mp4')?'mp4':v.blob.type.includes('quicktime')?'mov':'webm'}">Save</a><button type="button">Delete</button></div>`;
+    div.querySelector('button').onclick=async e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Press again';return}await vop('readwrite',s=>s.delete(v.id));gallery()};
+    box.append(div);
+  }
+}
+async function saveVideo(blob){
+  try{await vop('readwrite',s=>s.put({id:uid(),at:Date.now(),date:today(),blob}))}
+  catch(e){$('recNote').textContent='Could not save the video. Your storage may be full.';return false}
+  if(!items.has('day-'+today()))await put({id:'day-'+today(),kind:'day'});
+  navigator.storage?.persist?.();streak();gallery();return true;
+}
+$('vidFile').onchange=async e=>{const f=e.target.files[0];if(!f||!ready)return;if(!f.type.startsWith('video/')){$('recNote').textContent='Choose a video file.';return}if(await saveVideo(f))$('recNote').textContent='Video added.';e.target.value=''};
+let cam=null,frames=[],grab=null,facing='user';
+async function openCam(){cam?.getTracks().forEach(t=>t.stop());cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:640}},audio:false});$('live').srcObject=cam;$('live').hidden=false;await $('live').play()}
+function closeCam(){clearInterval(grab);grab=null;cam?.getTracks().forEach(t=>t.stop());cam=null;$('live').hidden=true}
+const snap=()=>{const v=$('live');if(document.hidden||!v.videoWidth||frames.length>=1800)return;const c=document.createElement('canvas');c.width=480;c.height=Math.round(480*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(b=>{if(b){frames.push(b);$('recNote').textContent=`Recording: ${frames.length} pictures${frames.length>=1800?'. Limit reached, press Finish.':''}`}},'image/jpeg',.7)};
+$('recStart').onclick=async()=>{
+  if(!ready)return;
+  if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia){$('recNote').textContent='This browser cannot record. Add a video from your camera app instead.';return}
+  try{await openCam()}catch(e){$('recNote').textContent='Camera blocked. Allow camera access for this site, then try again.';return}
+  frames=[];grab=setInterval(snap,2000);$('recStart').hidden=true;$('recStop').hidden=false;$('recNote').textContent='Recording. Keep this page open.';
+};
+$('recFlip').onclick=async()=>{facing=facing==='user'?'environment':'user';if(cam)try{await openCam()}catch(e){$('recNote').textContent='That camera is not available.'}};
+async function encode(list){
+  const first=await createImageBitmap(list[0]),c=document.createElement('canvas');c.width=first.width;c.height=first.height;const g=c.getContext('2d');g.drawImage(first,0,0);
+  const type=['video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  const rec=new MediaRecorder(c.captureStream(30),type?{mimeType:type}:{}),parts=[];
+  rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+  const done=new Promise(ok=>rec.onstop=ok);rec.start(500);
+  for(const b of list){const im=await createImageBitmap(b);g.drawImage(im,0,0,c.width,c.height);im.close();await new Promise(r=>setTimeout(r,80))}
+  await new Promise(r=>setTimeout(r,200));rec.stop();await done;
+  return new Blob(parts,{type:(rec.mimeType||type||'video/webm').split(';')[0]});
+}
+$('recStop').onclick=async()=>{
+  closeCam();$('recStop').hidden=true;
+  if(frames.length<15){$('recNote').textContent='Too short to count. Record at least 30 seconds.';frames=[];$('recStart').hidden=false;return}
+  $('recNote').textContent='Making your video. Keep this page open.';
+  try{if(await saveVideo(await encode(frames)))$('recNote').textContent='Saved. Today counts toward your streak.'}
+  catch(e){$('recNote').textContent='Could not make the video on this device.'}
+  frames=[];$('recStart').hidden=false;
+};
+
+/* ---- device sync: direct connection between your own devices (PeerJS) ---- */
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let dead=read('planner_dead',{}),prefsAt=read('planner_prefsAt',0),lastPrefs='',peer=null,link=null,sendLater=null,merging=false;
+const basePut=put,baseRemove=remove,baseSave=localSave;
+put=async o=>{o={...o,u:Date.now()};o.id=o.id||uid();delete dead[o.id];write('planner_dead',dead);await basePut(o)};
+remove=async id=>{dead[id]=Date.now();write('planner_dead',dead);await baseRemove(id)};
+localSave=function(){baseSave();const p=JSON.stringify(prefs);if(ready&&lastPrefs&&p!==lastPrefs&&!merging){prefsAt=Date.now();write('planner_prefsAt',prefsAt)}lastPrefs=p;if(!merging){clearTimeout(sendLater);sendLater=setTimeout(send,600)}};
+const state=()=>({items:[...items.values()].filter(x=>x.kind!=='program'),dead,prefs,prefsAt});
+function send(){if(link?.open)link.send(state())}
+const ID=/^[\w-]{1,60}$/;
+function valid(o){
+  if(!o||typeof o.id!=='string'||!ID.test(o.id))return false;
+  if(o.kind==='day')return /^day-\d{4}-\d\d-\d\d$/.test(o.id);
+  if(o.kind==='doc')return typeof o.name==='string';
+  try{return !!FIELDS[o.kind]&&!check(o)}catch(e){return false}
+}
+function merge(s){
+  if(!s||!Array.isArray(s.items))return false;let changed=false;merging=true;
+  for(const[id,at]of Object.entries(s.dead||{})){if(!ID.test(id)||!Number.isFinite(at)||at<=(dead[id]||0))continue;dead[id]=at;const mine=items.get(id);if(mine&&(mine.u||0)<=at){items.delete(id);changed=true}}
+  for(const o of s.items.slice(0,3000)){if(!valid(o))continue;const mine=items.get(o.id);if((dead[o.id]||0)>=(o.u||0)&&dead[o.id])continue;if(!mine||(o.u||0)>(mine.u||0)){items.set(o.id,o);changed=true}}
+  const p=s.prefs,T=/^([01]\d|2[0-3]):[0-5]\d$/;
+  if(p&&s.prefsAt>prefsAt&&T.test(p.start)&&T.test(p.end)&&['len','gap','max','off'].every(k=>Number.isFinite(p[k])&&p[k]>=0&&p[k]<=200)&&p.len>=15){prefs={start:p.start,end:p.end,len:p.len,gap:p.gap,max:p.max,off:p.off};prefsAt=s.prefsAt;write('planner_prefsAt',prefsAt);changed=true}
+  if(changed){write('planner_dead',dead);baseSave();lastPrefs=JSON.stringify(prefs);fillPrefs();render();streak()}
+  merging=false;return changed;
+}
+const note=t=>$('pairNote').textContent=t;
+function use(c){
+  link?.close();link=c;
+  c.on('open',()=>{note('Connected. Keep both devices open while they sync.');send()});
+  c.on('data',d=>{if(c===link&&merge(d))send()});
+  c.on('close',()=>{if(c===link)note('Disconnected.')});
+  if(c.open){note('Connected. Keep both devices open while they sync.');send()}
+}
+async function newPeer(id){
+  if(!window.Peer)await loadScript('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js');
+  peer?.destroy();peer=id?new Peer(id):new Peer();
+  peer.on('error',e=>note(e.type==='peer-unavailable'?'No device is showing that code. Check it and keep that page open.':'Could not connect. Some school networks block this; try home Wi-Fi.'));
+  await new Promise(ok=>peer.on('open',ok));
+}
+const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+$('showCode').onclick=async()=>{
+  if(!ready)return;note('Making a code…');
+  const code=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>ABC[n%32]).join('');
+  try{await newPeer('studyplan-'+code)}catch(e){note('Could not load the connector. Check your internet.');return}
+  $('myCode').textContent=code.slice(0,4)+'-'+code.slice(4);note('Type this code on your other device.');
+  peer.on('connection',c=>{
+    const ask=$('pairAsk');ask.innerHTML='<b>A device wants to connect. Is it yours?</b> <button type="button" class="pri">Allow</button><button type="button">Deny</button>';
+    const[yes,no]=ask.querySelectorAll('button');
+    yes.onclick=()=>{ask.innerHTML='';$('myCode').textContent='';use(c)};no.onclick=()=>{ask.innerHTML='';c.close()};
+  });
+};
+$('joinCode').onclick=async()=>{
+  if(!ready)return;const code=$('theirCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length!==8){note('The code has 8 letters and numbers.');return}
+  note('Connecting… then press Allow on the other device.');
+  try{await newPeer()}catch(e){note('Could not load the connector. Check your internet.');return}
+  /* data is only sent once the other device allows, by replying with its own */
+  const c=peer.connect('studyplan-'+code,{reliable:true});link?.close();link=c;
+  let sent=false;c.on('data',d=>{if(c!==link)return;if(merge(d)||!sent)send();sent=true;note('Connected. Keep both devices open while they sync.')});
+  c.on('close',()=>{if(c===link)note('Disconnected.')});
+};
+const baseGo=go;go=function(){baseGo();lastPrefs=JSON.stringify(prefs);streak();gallery();drawClock()};
 
 /* ---- boot ---- */
 function loadLocal(){try{const s=JSON.parse(localStorage.getItem('planner'));if(s){s.items.forEach(i=>items.set(i.id,i));prefs={...DEF,...s.prefs}}}catch(e){}}
