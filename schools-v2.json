@@ -1,0 +1,179 @@
+{
+  "meta": {
+    "version": 2,
+    "country": "US",
+    "note": "Lightweight starter dataset for lazy-loading alongside index.html. Supports custom school entry + PDF/image/ICS holiday import."
+  },
+  "states": {
+    "California": {
+      "Tracy Unified School District": {
+        "districtType": "Unified",
+        "city": "Tracy",
+        "schools": [
+          "Merrill F. West High School",
+          "Tracy High School",
+          "Kimball High School",
+          "Monte Vista Middle School",
+          "Art Freiler School"
+        ],
+        "holidays": [
+          {
+            "date": "2026-12-25",
+            "label": "Winter Break"
+          },
+          {
+            "date": "2026-12-31",
+            "label": "Winter Break"
+          },
+          {
+            "date": "2027-01-01",
+            "label": "New Year's Day"
+          },
+          {
+            "date": "2027-01-18",
+            "label": "MLK Jr. Day"
+          }
+        ]
+      },
+      "Lammersville Unified School District": {
+        "districtType": "Unified",
+        "city": "Mountain House",
+        "schools": [
+          "Mountain House High School",
+          "Lammersville Elementary",
+          "Altamont Elementary"
+        ],
+        "holidays": [
+          {
+            "date": "2026-12-25",
+            "label": "Winter Break"
+          },
+          {
+            "date": "2027-01-01",
+            "label": "New Year's Day"
+          },
+          {
+            "date": "2027-01-18",
+            "label": "MLK Jr. Day"
+          }
+        ]
+      },
+      "Los Angeles Unified School District": {
+        "districtType": "Unified",
+        "city": "Los Angeles",
+        "schools": [
+          "Palisades Charter High School",
+          "Venice High School",
+          "North Hollywood High School"
+        ],
+        "holidays": [
+          {
+            "date": "2026-12-25",
+            "label": "Winter Recess"
+          },
+          {
+            "date": "2027-01-01",
+            "label": "Winter Recess"
+          },
+          {
+            "date": "2027-01-18",
+            "label": "MLK Jr. Day"
+          }
+        ]
+      }
+    },
+    "Texas": {
+      "Austin ISD": {
+        "districtType": "ISD",
+        "city": "Austin",
+        "schools": [
+          "Austin High School",
+          "McCallum High School",
+          "Anderson High School"
+        ],
+        "holidays": [
+          {
+            "date": "2026-12-25",
+            "label": "Winter Break"
+          },
+          {
+            "date": "2027-01-01",
+            "label": "Winter Break"
+          },
+          {
+            "date": "2027-01-18",
+            "label": "MLK Holiday"
+          }
+        ]
+      },
+      "Plano ISD": {
+        "districtType": "ISD",
+        "city": "Plano",
+        "schools": [
+          "Plano West Senior High",
+          "Plano Senior High School"
+        ],
+        "holidays": [
+          {
+            "date": "2026-12-25",
+            "label": "Winter Break"
+          },
+          {
+            "date": "2027-01-18",
+            "label": "Staff Development / Student Holiday"
+          }
+        ]
+      }
+    },
+    "New York": {
+      "NYC Department of Education": {
+        "districtType": "City",
+        "city": "New York",
+        "schools": [
+          "Stuyvesant High School",
+          "Bronx High School of Science",
+          "Brooklyn Technical High School"
+        ],
+        "holidays": [
+          {
+            "date": "2026-12-25",
+            "label": "Winter Recess"
+          },
+          {
+            "date": "2027-01-01",
+            "label": "Winter Recess"
+          },
+          {
+            "date": "2027-01-18",
+            "label": "Dr. Martin Luther King Jr. Day"
+          }
+        ]
+      }
+    },
+    "Washington": {
+      "Seattle Public Schools": {
+        "districtType": "Public",
+        "city": "Seattle",
+        "schools": [
+          "Garfield High School",
+          "Roosevelt High School",
+          "Ballard High School"
+        ],
+        "holidays": [
+          {
+            "date": "2026-12-25",
+            "label": "Winter Break"
+          },
+          {
+            "date": "2027-01-01",
+            "label": "Winter Break"
+          },
+          {
+            "date": "2027-01-18",
+            "label": "MLK Jr. Day"
+          }
+        ]
+      }
+    }
+  }
+}

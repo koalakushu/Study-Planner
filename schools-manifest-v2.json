@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "country": "US",
+  "primaryFile": "./schools-v2.json",
+  "fallbackMode": "custom-school-plus-calendar-upload",
+  "statesCount": 4,
+  "note": "Use schools-v2.json for fast starter selection; never require a multi-megabyte nationwide JSON dump."
+}
